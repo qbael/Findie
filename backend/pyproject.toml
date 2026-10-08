@@ -1,0 +1,16 @@
+[project]
+name = "findie-backend"
+version = "0.1.0"
+description = "Local backend scaffold for Findie"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pydantic-settings>=2.6,<3",
+    "sqlalchemy>=2.0,<3",
+    "psycopg[binary]>=3.2,<4",
+    "alembic>=1.14,<2",
+]
+
+[tool.uv]
+package = false
