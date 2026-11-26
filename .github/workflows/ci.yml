@@ -1,0 +1,57 @@
+name: Findie CI
+on: [push, pull_request]
+concurrency:
+  group: findie-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.2-pg17-trixie
+        env:
+          POSTGRES_USER: findie
+          POSTGRES_PASSWORD: findie_ci
+          POSTGRES_DB: findie
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U findie -d findie"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      FINDIE_INTEGRATION: "1"
+      POSTGRES_USER: findie
+      POSTGRES_PASSWORD: findie_ci
+      POSTGRES_DB: findie
+      DATABASE_RUNTIME_USER: findie_app
+      DATABASE_RUNTIME_PASSWORD: findie_app_ci
+      DATABASE_URL: postgresql+psycopg://findie_app:findie_app_ci@127.0.0.1:5432/findie
+      SEARCH_DATABASE_URL: postgresql+psycopg://findie_app:findie_app_ci@127.0.0.1:5432/findie_search
+      MIGRATION_DATABASE_URL: postgresql+psycopg://findie:findie_ci@127.0.0.1:5432/findie
+      SEARCH_MIGRATION_DATABASE_URL: postgresql+psycopg://findie:findie_ci@127.0.0.1:5432/findie_search
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: npm ci
+      - run: uv sync --project backend --frozen
+      - run: uv run --project backend python -m scripts.provision_database
+      - run: uv run --project backend python -m scripts.migrate
+      - run: uv run --project backend pytest -c config/backend/pytest.ini
+      - run: npm run build
+      - run: npm test
+      - run: npm exec --workspace frontend -- playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/

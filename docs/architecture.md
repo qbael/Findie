@@ -1,57 +1,31 @@
-# Kiến trúc khởi tạo Findie
+# Kiến trúc Findie
 
-Findie hướng tới ứng dụng cộng đồng đăng tin đồ bị mất hoặc nhặt được, tìm kiếm bằng ảnh hoặc mô tả ngôn ngữ tự nhiên. Phiên bản hiện tại chỉ khởi tạo cấu trúc thư mục và cấu hình chạy phát triển cục bộ; các chức năng sản phẩm chưa được triển khai.
+![Kiến trúc Findie Python, gateway mô hình trên Kaggle và Cloudflare R2](findie-python-kaggle-r2.png)
 
-## Công nghệ
-
-| Thành phần | Lựa chọn | Trạng thái hiện tại |
-| --- | --- | --- |
-| Giao diện web | React, TypeScript, Tailwind CSS, Vite | Khung giao diện ban đầu; TypeScript strict và Tailwind qua Vite plugin |
-| Backend | Python 3.12, FastAPI | `GET /health` trả về `{"status":"ok"}` |
-| Dữ liệu | PostgreSQL 16, SQLAlchemy, Alembic | Cấu hình và thư mục migration; chưa có bảng dữ liệu |
-| Hình ảnh | Cloudflare R2 | Biến cấu hình; chưa cài SDK hoặc triển khai upload/download |
-
-## Cấu trúc thư mục
+React gửi HTTP và WebSocket qua cùng origin. Một tiến trình FastAPI phục vụ nghiệp vụ, xử lý bản tải ảnh giới hạn trong RAM, chạy công việc nền và kết nối PostgreSQL, R2 riêng tư, gateway mô hình HTTPS. Docker Compose có frontend, backend và một instance PostgreSQL 17 với hai database logic. Mỗi database có lịch sử Alembic riêng.
 
 ```text
-Findie/
-├── frontend/
-│   ├── src/
-│   │   ├── components/    # Thành phần giao diện dùng lại
-│   │   ├── pages/         # Các trang của ứng dụng
-│   │   └── services/      # Gọi API backend
-│   ├── tests/             # Chưa có test chức năng
-│   └── .env.example       # Cấu hình frontend mẫu
-├── backend/
-│   ├── app/
-│   │   ├── api/           # Các route API
-│   │   ├── models/        # Model SQLAlchemy, chưa có model nghiệp vụ
-│   │   ├── schemas/       # Schema dữ liệu vào và ra
-│   │   └── services/      # Xử lý nghiệp vụ và tích hợp bên ngoài
-│   ├── alembic/
-│   │   └── versions/      # Chưa có migration nghiệp vụ
-│   └── tests/             # Chưa có test chức năng
-├── docs/
-│   └── architecture.md
-├── .env.example           # Cấu hình backend và PostgreSQL mẫu
-└── README.md              # Hướng dẫn chạy cục bộ
+config/
+  backend/                    Settings, logging, pytest, Alembic
+  frontend/                   Vite, TypeScript, ESLint, Playwright
+  infra/                      Docker Compose và Dockerfiles
+backend/
+  app/
+    features/<feature>/       model.py, schema.py, repo.py, service.py, controller.py
+    shared/                   Session, giúp định kiểu API và workflow dùng chung
+    infrastructure/           R2, inference, xử lý job và maintenance
+    main.py                   Lifespan và middleware FastAPI
+    router.py                 Đăng ký router tường minh
+  migrations/{business,search}/
+  tests/
+frontend/src/{app,features,shared}/
+scripts/
 ```
 
-Các thư mục nghiệp vụ được tạo sẵn để đặt mã khi triển khai; việc có thư mục không đồng nghĩa chức năng đã hoạt động.
+Controller xử lý giao thức. Service điều phối nghiệp vụ và giữ transaction. Repo truy vấn cùng session mà service sở hữu. Model biểu diễn schema PostgreSQL, còn schema Pydantic kiểm tra dữ liệu API. Không tạo các lớp rỗng cho feature chỉ tổng hợp dữ liệu. Model registry dùng cho runtime và Alembic để phát hiện thiếu bảng.
 
-## Cấu hình chạy cục bộ
+Bài đăng chỉ công khai ảnh đã được xử lý và duyệt. Ảnh gốc chỉ tồn tại trong RAM trong giới hạn của request/job và bị bỏ khi xử lý kết thúc. Job tải ảnh không khôi phục sau restart. Index, lịch tìm kiếm và cleanup R2 dùng trạng thái bền vững trong PostgreSQL. Chỉ dữ liệu công khai vào projection văn bản. Kết quả còn phải khớp trạng thái, phiên bản và nguồn ảnh hiện tại.
 
-Docker Compose chạy PostgreSQL, backend tại `http://localhost:8000` và frontend tại `http://localhost:5173`. Xem [README](../README.md) để chuẩn bị file môi trường và chạy các dịch vụ.
+Chat dùng HTTP để gửi và tải lịch sử, WebSocket để báo tin mới sau commit. Khi reconnect, client tải phần thiếu từ PostgreSQL. Registry kết nối ở trong một tiến trình Uvicorn. Tăng số tiến trình cần cơ chế phát sự kiện liên tiến trình.
 
-Backend đọc cấu hình bằng Pydantic Settings: `DATABASE_URL`, `CORS_ORIGINS`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`. Các giá trị R2 để trống trong cấu hình mẫu và chỉ điền khi triển khai tích hợp lưu ảnh. Khóa truy cập R2 thuộc backend, không đưa vào cấu hình frontend hoặc commit vào Git.
-
-Endpoint `/health` chỉ xác nhận tiến trình API đang hoạt động; chưa kiểm tra kết nối PostgreSQL hoặc R2.
-
-## Chức năng dự kiến — chưa triển khai
-
-- Đăng và xem tin đồ bị mất hoặc nhặt được, kèm mô tả, địa điểm, thời gian và hình ảnh.
-- Lưu thông tin tin đăng trong PostgreSQL và ảnh trong Cloudflare R2.
-- Tìm kiếm bằng mô tả ngôn ngữ tự nhiên và hình ảnh; cần chọn và đánh giá mô hình hỗ trợ tiếng Việt trước khi triển khai tìm kiếm ngữ nghĩa.
-- Xác thực người dùng, quyền sở hữu tin đăng, liên hệ nhận đồ, kiểm duyệt và bảo vệ dữ liệu cá nhân trước khi mở ứng dụng công khai.
-
-Chưa có API tin đăng, schema cơ sở dữ liệu, dịch vụ lưu ảnh hoặc cơ chế tìm kiếm. Chưa chọn mô hình AI hoặc thuật toán so khớp ảnh.
+Cấu hình công cụ nằm trong `config/`, còn biến môi trường local dùng `.env` ở gốc theo mẫu `.env.example`. Compose chỉ chuyển các biến runtime cần thiết vào backend. Hai Dockerfile dùng context gốc và chỉ copy phần cần thiết. Container backend có quyền DML, còn lệnh provision/migrate chạy với tài khoản quản trị riêng.

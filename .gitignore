@@ -11,3 +11,8 @@ dist/
 *.log
 .DS_Store
 .idea/
+
+playwright-report/
+test-results/
+
+/.migration/

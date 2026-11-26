@@ -1,120 +1,81 @@
 # Findie
 
-Khung dự án cho ứng dụng cộng đồng tìm đồ thất lạc bằng hình ảnh hoặc mô tả. Hiện tại **chỉ có cấu trúc thư mục và cấu hình chạy local**, chưa triển khai chức năng sản phẩm.
+Findie giúp đăng đồ nhặt được, tìm bằng ảnh hoặc mô tả, xác minh yêu cầu nhận đồ và trao trả trực tiếp hoặc qua đơn vị tiếp nhận. Backend dùng FastAPI, SQLAlchemy, PostgreSQL 17 và pgvector. Frontend dùng React và Vite. AI xử lý ảnh và tìm kiếm qua gateway mô hình. Cloudflare R2 lưu riêng tư ảnh đã xử lý.
 
-## Công nghệ
+Xem [kiến trúc và cấu trúc feature](docs/architecture.md), [luồng nghiệp vụ](docs/features-and-flows.md) và [quy trình chuyển dữ liệu Hackathon](docs/migration.md).
 
-- Frontend: React, TypeScript, Tailwind CSS, Vite, Node.js 24.
-- Backend: Python 3.12, FastAPI, Pydantic Settings.
-- Database: PostgreSQL 16, SQLAlchemy, Alembic.
-- Lưu ảnh: biến môi trường Cloudflare R2; chưa cài SDK hoặc kết nối R2.
+## Chạy cục bộ
 
-Xem [cấu trúc và kiến trúc](docs/architecture.md). Thư mục `api`, `models`, `schemas`, `services`, `components`, `pages` và `tests` được dành sẵn cho các bước triển khai tiếp theo.
+### Chuẩn bị chung
 
-## Chạy toàn bộ bằng Docker
+Cài Docker có Docker Compose. Mở Bash hoặc Zsh tại thư mục gốc Findie. Cả hai cách bên dưới đều dùng PostgreSQL trong Docker.
 
-Yêu cầu Docker Engine/Docker Desktop và Docker Compose. Chạy tại thư mục gốc:
+Với `.env` cũ, sao lưu và đối chiếu [file mẫu](.env.example) trước khi nạp. Nếu `DATABASE_URL` đang dùng tài khoản quản trị PostgreSQL local, bỏ dòng đó để Findie tạo kết nối bằng `POSTGRES_APP_USER`.
 
-```bash
-cp .env.example .env
-cp frontend/.env.example frontend/.env
-docker compose up --build -d
+```sh
+test -f .env || cp .env.example .env
+set -a
+. ./.env
+set +a
+export COMPOSE_FILE=config/infra/compose.yaml COMPOSE_DISABLE_ENV_FILE=1
+docker compose up -d --wait db
 ```
 
-Nếu đã có `.env`, giữ file hiện tại thay vì sao chép đè. Các biến R2 có thể để trống. Docker Compose tự đổi hostname PostgreSQL từ `localhost` sang `db` cho backend trong container.
+Nếu cổng `5432` đã được dùng, đặt `POSTGRES_PORT=5433` trong `.env` trước khi nạp cấu hình. Nếu chuyển dữ liệu từ Hackathon, làm theo [quy trình restore](docs/migration.md) trước bước migrate.
 
-| Dịch vụ | Địa chỉ |
-| --- | --- |
-| Giao diện khởi tạo | http://localhost:5173 |
-| Swagger API | http://localhost:8000/docs |
-| Kiểm tra tiến trình API | http://localhost:8000/health |
-| PostgreSQL | localhost:5432 |
+### Cách 1. Chạy backend và frontend ở hai terminal
 
-```bash
-docker compose ps
-docker compose logs -f
-curl http://localhost:8000/health
-docker compose down
+Cài Python 3.12, uv, Node.js 24 và npm. Nếu đang chạy cách 2, dùng `docker compose stop backend frontend` để giải phóng cổng.
+
+**Terminal 1 — Backend.** Dùng terminal vừa nạp `.env`.
+
+```sh
+uv sync --project backend --python 3.12 --frozen
+uv run --project backend --frozen python -m scripts.provision_database
+uv run --project backend --frozen python -m scripts.migrate
+uv run --project backend --frozen python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-`/health` trả về `{"status":"ok"}` khi API đang chạy; endpoint này chưa kiểm tra database hoặc R2. `docker compose down` giữ dữ liệu PostgreSQL trong volume. Chỉ dùng `docker compose down -v` khi muốn xóa database local.
+**Terminal 2 — Frontend.** Mở terminal khác tại thư mục gốc Findie.
 
-Các cổng Docker chỉ được mở trên `127.0.0.1`. Cấu hình này dành cho phát triển local. Nếu cổng 5432, 8000 hoặc 5173 đã được dùng, cần đổi cấu hình tương ứng trước khi chạy.
-
-## Chạy backend và frontend trực tiếp
-
-Yêu cầu Python 3.12, [uv](https://docs.astral.sh/uv/getting-started/installation/), Node.js 24 và npm. Chuẩn bị hai file `.env` như trên, rồi chỉ khởi động PostgreSQL:
-
-```bash
-docker compose up -d db
-```
-
-Terminal backend:
-
-```bash
-cd backend
-uv sync --frozen
-uv run --env-file ../.env uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-Terminal frontend:
-
-```bash
-cd frontend
+```sh
 npm ci
 npm run dev
 ```
 
-Nếu đã chạy toàn bộ bằng Docker, chạy `docker compose stop backend frontend` trước để giải phóng cổng. Backend đọc biến môi trường từ lệnh `uv run --env-file`; frontend dùng `frontend/.env`. `VITE_API_BASE_URL` được chuẩn bị cho bước nối API, trang khởi tạo chưa gọi API.
+### Cách 2. Chạy toàn bộ bằng Docker
 
-## Database và migration
+Dùng terminal vừa nạp `.env`. Nếu đang chạy cách 1, nhấn `Ctrl+C` ở hai terminal ứng dụng trước. Bước khởi tạo và migrate chạy trong container backend tạm.
 
-Chưa có model hoặc migration nghiệp vụ. Alembic đã được cấu hình dùng `DATABASE_URL` và metadata SQLAlchemy. Để kiểm tra kết nối database và cấu hình migration khi database đang chạy:
-
-```bash
-cd backend
-uv run --env-file ../.env alembic current
+```sh
+docker compose build
+docker compose run --rm --no-deps --interactive=false -e POSTGRES_USER -e POSTGRES_PASSWORD backend \
+  sh -ec 'python -m scripts.provision_database && python -m scripts.migrate'
+docker compose up -d --wait
 ```
 
-Hoặc nếu backend chạy bằng Docker:
+Khi database đã có schema mới nhất, chạy lại bằng `docker compose up -d --build --wait`.
 
-```bash
-docker compose exec backend alembic current
-```
+### Mở ứng dụng
 
-Chưa có revision nên lệnh không in revision nào. Chỉ tạo migration sau khi có model nghiệp vụ; không tạo bảng tự động khi backend khởi động. Khi bổ sung model, đăng ký model đó với metadata trong `backend/alembic/env.py` trước khi dùng autogenerate.
+Mở [Findie](http://127.0.0.1:5173), [Swagger API](http://127.0.0.1:8000/docs) hoặc [trạng thái tích hợp](http://127.0.0.1:5173/api/system/status). Dùng `docker compose down` trong terminal đã nạp cấu hình để dừng các container và giữ dữ liệu PostgreSQL.
 
-## Biến môi trường
+### Cấu hình Google, R2 và AI
 
-| Biến | Mục đích |
-| --- | --- |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Khởi tạo PostgreSQL local |
-| `DATABASE_URL` | Chuỗi kết nối backend chạy trực tiếp; Docker dùng hostname `db` |
-| `CORS_ORIGINS` | Danh sách JSON các origin frontend; giữ dấu nháy đơn bao ngoài như file mẫu |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | Cấu hình R2 dành riêng cho backend, chưa sử dụng |
-| `VITE_API_BASE_URL` | URL API dành cho frontend, chưa sử dụng |
+- **Google OAuth.** Điền `Authentication__Google__ClientId` và `Authentication__Google__ClientSecret`. Đăng ký callback `http://127.0.0.1:5173/api/auth/google/signin` và mở ứng dụng bằng `127.0.0.1`. Dùng `ADMIN_EMAILS` để cấp quyền quản trị.
+- **Cloudflare R2.** Điền các biến `Storage__*` cho bucket riêng tư. Nếu dùng `.env` cũ, xóa các biến `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID` và `R2_SECRET_ACCESS_KEY` còn trống để `Storage__*` có hiệu lực.
+- **Gateway AI.** Dùng cấu hình `OLLAMA_*` và `AI_*` hiện có, hoặc theo [notebook Models Integration](notebooks/colab/models_integration.ipynb) trên Colab hoặc Kaggle để nhập `findie-colab.json`. Trên Kaggle, giữ **Draft Session** hoạt động. Sau khi đổi cấu hình, nạp lại `.env` và chạy lại backend ở terminal hoặc dùng `docker compose up -d --wait backend`. Khi chuyển dữ liệu, giữ nguyên model, revision và số chiều embedding của nguồn.
 
-Mật khẩu PostgreSQL mẫu chỉ dùng local. Với cấu hình Docker Compose hiện tại, dùng tên người dùng, mật khẩu và tên database chỉ gồm chữ, số, `_` hoặc `-` vì URL được ghép trực tiếp từ các biến. Nếu đổi thông tin PostgreSQL, cập nhật cả `DATABASE_URL` cho backend chạy trực tiếp. Các biến khởi tạo PostgreSQL chỉ áp dụng khi volume dữ liệu còn trống. Không đưa khóa R2 vào biến `VITE_*`. Các file `.env` và thư mục dependency đã được bỏ qua trong Git.
+Môi trường production cần cookie Secure, `SESSION_SECRET` cố định và `CORS_ORIGINS` chỉ gồm origin được triển khai.
 
-## Kiểm tra cấu hình
+## Kiểm thử
 
-```bash
-docker compose config --quiet
-cd frontend
+```sh
+uv run --project backend --frozen pytest -c config/backend/pytest.ini
 npm run build
+npm test
+npm exec --workspace frontend -- playwright install chromium
+npm run test:e2e
 ```
 
-Dependency được khóa trong `backend/uv.lock` và `frontend/package-lock.json`. Docker backend dùng `backend/requirements.txt` được xuất từ lockfile. Sau khi thay đổi dependency Python, cập nhật file này:
-
-```bash
-cd backend
-uv export --frozen --no-dev --no-hashes --no-header --output-file requirements.txt
-```
-
-Frontend đã bật kiểm tra TypeScript ở chế độ strict. Tailwind được tích hợp bằng `@tailwindcss/vite` trong `frontend/vite.config.ts` và `@import "tailwindcss"` trong `frontend/src/styles.css`, theo [hướng dẫn Tailwind cho Vite](https://tailwindcss.com/docs/installation/using-vite).
-
-Chỉnh sửa mã trong `backend/app` hoặc `frontend/src` sẽ được cập nhật bởi dev server khi chạy Docker. Nếu thay đổi dependency hoặc cấu hình build, chạy lại `docker compose up --build -d`. Chưa có test nghiệp vụ vì chưa xây dựng chức năng.
-
-## Phạm vi chưa triển khai
-
-Đăng tin, upload ảnh lên R2, tìm kiếm ảnh/ngôn ngữ tự nhiên, đăng nhập, liên hệ nhận đồ và kiểm duyệt đều chưa được xây dựng. Chưa chọn mô hình AI hoặc thiết kế schema dữ liệu nghiệp vụ.
+Chạy integration với `FINDIE_INTEGRATION=1` và DSN của **database thử** đã provision/migrate. Suite tạo dữ liệu đã gắn định danh ngẫu nhiên, sử dụng FastAPI/PostgreSQL thật và thay Google, R2, inference bằng fixture ở biên kiểm thử.

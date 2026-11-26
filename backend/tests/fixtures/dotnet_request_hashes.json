@@ -1,0 +1,96 @@
+[
+  {
+    "model": "CreateItemRequest",
+    "operation": "item.create",
+    "request": {
+      "content": {
+        "title": "Ví tiếng Việt <>&'\"+`\\",
+        "publicDescription": "Dòng 1\nDòng 2 🙂",
+        "foundArea": "Thư viện",
+        "foundTimePrecision": "unknown",
+        "foundOn": null,
+        "foundFrom": null,
+        "foundUntil": null,
+        "foundTimezone": "Asia/Ho_Chi_Minh",
+        "verificationQuestions": [
+          "Mã bí mật?"
+        ]
+      },
+      "custody": {
+        "kind": "person",
+        "pointId": null,
+        "name": null,
+        "address": null,
+        "instructions": null,
+        "confirmedPhysicalReceipt": false
+      }
+    },
+    "json": "{\"operation\":\"item.create\",\"request\":{\"content\":{\"title\":\"V\\u00ED ti\\u1EBFng Vi\\u1EC7t \\u003C\\u003E\\u0026\\u0027\\u0022\\u002B\\u0060\\\\\",\"publicDescription\":\"D\\u00F2ng 1\\nD\\u00F2ng 2 \\uD83D\\uDE42\",\"foundArea\":\"Th\\u01B0 vi\\u1EC7n\",\"foundTimePrecision\":\"unknown\",\"foundOn\":null,\"foundFrom\":null,\"foundUntil\":null,\"foundTimezone\":\"Asia/Ho_Chi_Minh\",\"verificationQuestions\":[\"M\\u00E3 b\\u00ED m\\u1EADt?\"]},\"custody\":{\"kind\":\"person\",\"pointId\":null,\"name\":null,\"address\":null,\"instructions\":null,\"confirmedPhysicalReceipt\":false}}}",
+    "sha256": "245d7a8ade17346e076c9f102f9917912870d7e3304730b766d3914316bb8a45"
+  },
+  {
+    "model": "CreateItemRequest",
+    "operation": "item.create",
+    "request": {
+      "content": {
+        "title": "Wallet",
+        "publicDescription": "Black",
+        "foundArea": "Library",
+        "foundTimePrecision": "range",
+        "foundOn": null,
+        "foundFrom": "2026-01-02T03:04:05.1234+07:00",
+        "foundUntil": "2026-01-02T04:05:06+00:00",
+        "foundTimezone": "Asia/Ho_Chi_Minh",
+        "verificationQuestions": null
+      },
+      "custody": {
+        "kind": "external",
+        "pointId": null,
+        "name": "Office",
+        "address": "Room 3",
+        "instructions": null,
+        "confirmedPhysicalReceipt": false
+      }
+    },
+    "json": "{\"operation\":\"item.create\",\"request\":{\"content\":{\"title\":\"Wallet\",\"publicDescription\":\"Black\",\"foundArea\":\"Library\",\"foundTimePrecision\":\"range\",\"foundOn\":null,\"foundFrom\":\"2026-01-02T03:04:05.1234+07:00\",\"foundUntil\":\"2026-01-02T04:05:06+00:00\",\"foundTimezone\":\"Asia/Ho_Chi_Minh\",\"verificationQuestions\":null},\"custody\":{\"kind\":\"external\",\"pointId\":null,\"name\":\"Office\",\"address\":\"Room 3\",\"instructions\":null,\"confirmedPhysicalReceipt\":false}}}",
+    "sha256": "b842c46fdc0bd29ea98e93e250e703b018dd4a8c39dbce818281b22da0b23a63"
+  },
+  {
+    "model": "CreateClaimRequest",
+    "operation": "claim.create:11111111-1111-1111-1111-111111111111",
+    "request": {
+      "contentVersion": 3,
+      "answers": [
+        {
+          "slot": 1,
+          "answerText": "màu xanh"
+        }
+      ]
+    },
+    "json": "{\"operation\":\"claim.create:11111111-1111-1111-1111-111111111111\",\"request\":{\"contentVersion\":3,\"answers\":[{\"slot\":1,\"answerText\":\"m\\u00E0u xanh\"}]}}",
+    "sha256": "ebd578e1841d7eec7761323ea98600e3b9548026e75e38d8b3767dc48f4e9515"
+  },
+  {
+    "model": "DecisionRequest",
+    "operation": "claim.decide:11111111-1111-1111-1111-111111111111",
+    "request": {
+      "decision": "approved",
+      "note": null
+    },
+    "json": "{\"operation\":\"claim.decide:11111111-1111-1111-1111-111111111111\",\"request\":{\"decision\":\"approved\",\"note\":null}}",
+    "sha256": "db5a15ed4250053d24f1bbcb2095265b719afd338eabe580ef2bcf2a6f19676f"
+  },
+  {
+    "model": "ReturnItemRequest",
+    "operation": "item.return:11111111-1111-1111-1111-111111111111",
+    "request": {
+      "rowVersion": 2,
+      "confirmedPhysicalHandover": true,
+      "claimId": "22222222-2222-2222-2222-222222222222",
+      "recipientUserId": null,
+      "verificationNote": "Đã đối chiếu"
+    },
+    "json": "{\"operation\":\"item.return:11111111-1111-1111-1111-111111111111\",\"request\":{\"rowVersion\":2,\"confirmedPhysicalHandover\":true,\"claimId\":\"22222222-2222-2222-2222-222222222222\",\"recipientUserId\":null,\"verificationNote\":\"\\u0110\\u00E3 \\u0111\\u1ED1i chi\\u1EBFu\"}}",
+    "sha256": "5fba63fe45122e58bcb05c8cd40f5c397684112c491325c569672c887f1a5759"
+  }
+]

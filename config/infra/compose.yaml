@@ -1,0 +1,107 @@
+name: findie
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.2-pg17-trixie
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-findie}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-findie}
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pg17_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: config/infra/backend.Dockerfile
+    environment:
+      - POSTGRES_HOST=db
+      - POSTGRES_DB
+      - DATABASE_RUNTIME_USER=${DATABASE_RUNTIME_USER:-${POSTGRES_APP_USER:-findie_app}}
+      - DATABASE_RUNTIME_PASSWORD=${DATABASE_RUNTIME_PASSWORD:-${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}}
+      - SEARCH_POSTGRES_DB
+      - SEARCH_POSTGRES_USER
+      - SEARCH_POSTGRES_PASSWORD
+      - ENVIRONMENT
+      - CORS_ORIGINS
+      - SESSION_SECRET
+      - SESSION_HOURS
+      - COOKIE_SECURE
+      - GOOGLE_CLIENT_ID
+      - GOOGLE_CLIENT_SECRET
+      - Authentication__Google__ClientId
+      - Authentication__Google__ClientSecret
+      - GOOGLE_REDIRECT_URI
+      - ADMIN_EMAILS
+      - MAINTENANCE_ENABLED
+      - R2_ENDPOINT
+      - R2_ACCOUNT_ID
+      - R2_BUCKET_NAME
+      - R2_ACCESS_KEY_ID
+      - R2_SECRET_ACCESS_KEY
+      - Storage__Endpoint
+      - Storage__Bucket
+      - Storage__AccessKeyId
+      - Storage__SecretAccessKey
+      - OLLAMA_BASE_URL
+      - OLLAMA_API_KEY
+      - AI_EMBEDDING_MODEL
+      - AI_EMBEDDING_REVISION
+      - AI_EMBEDDING_DIMENSIONS
+      - AI_EMBEDDING_QUERY_INSTRUCTION
+      - AI_TEXT_SEARCH_PROFILE
+      - AI_IMAGE_SEARCH_ENABLED
+      - AI_IMAGE_SEARCH_PROFILE
+      - AI_REDACTION_MODEL
+      - AI_REDACTION_REVISION
+      - AI_SEARCH_SEMANTIC_WEIGHT
+      - AI_SEARCH_MIN_IMAGE_SIMILARITY
+      - AI_SEARCH_MIN_TEXT_SIMILARITY
+      - AI_SEARCH_RELATIVE_SCORE_RATIO
+      - AI_RERANKER_MODEL
+      - AI_RERANKER_REVISION
+      - AI_RERANK_MIN_IMAGE_SCORE
+      - AI_RERANK_MIN_TEXT_SCORE
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ../../backend/app:/app/backend/app
+      - ../../backend/migrations:/app/backend/migrations
+      - ../../config/backend:/app/config/backend:ro
+      - ../../scripts:/app/scripts:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: config/infra/frontend.Dockerfile
+    environment:
+      API_PROXY_TARGET: http://backend:8000
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ../../frontend/src:/app/frontend/src
+      - ../../frontend/public:/app/frontend/public
+      - ../../config/frontend:/app/config/frontend:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pg17_data:
