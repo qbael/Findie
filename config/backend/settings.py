@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     google_redirect_uri: str = "http://127.0.0.1:5173/api/auth/google/signin"
     admin_emails: str = ""
     maintenance_enabled: bool = True
+    saved_search_interval_seconds: int = Field(default=3600, ge=1)
     r2_endpoint: str = Field(
         "", validation_alias=AliasChoices("R2_ENDPOINT", "Storage__Endpoint")
     )

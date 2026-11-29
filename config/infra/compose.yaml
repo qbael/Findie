@@ -43,6 +43,7 @@ services:
       - GOOGLE_REDIRECT_URI
       - ADMIN_EMAILS
       - MAINTENANCE_ENABLED
+      - SAVED_SEARCH_INTERVAL_SECONDS
       - R2_ENDPOINT
       - R2_ACCOUNT_ID
       - R2_BUCKET_NAME
@@ -98,7 +99,7 @@ services:
     volumes:
       - ../../frontend/src:/app/frontend/src
       - ../../frontend/public:/app/frontend/public
-      - ../../config/frontend:/app/config/frontend:ro
+      - ../../frontend/vite.config.ts:/app/frontend/vite.config.ts:ro
     depends_on:
       backend:
         condition: service_healthy

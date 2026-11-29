@@ -1,8 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("../../", import.meta.url));
-const frontend = fileURLToPath(new URL("../../frontend/", import.meta.url));
+const root = fileURLToPath(new URL("../", import.meta.url));
+const frontend = fileURLToPath(new URL("./", import.meta.url));
 const port = process.env.PORT || "5174";
 const baseURL = `http://127.0.0.1:${port}`;
 const realBackend = process.env.FINDIE_INTEGRATION === "1";
@@ -17,8 +17,8 @@ export default defineConfig({
   use: { baseURL, trace: "on-first-retry", screenshot: "only-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [{
-    command: `npm run dev --workspace frontend -- --port ${port}`,
-    cwd: root,
+    command: `npm run dev -- --port ${port}`,
+    cwd: frontend,
     url: baseURL,
     reuseExistingServer: !process.env.CI && !realBackend,
     timeout: 30000,

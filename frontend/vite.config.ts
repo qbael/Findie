@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 
-const frontend = fileURLToPath(new URL("../../frontend/", import.meta.url));
+const frontend = fileURLToPath(new URL("./", import.meta.url));
 export default defineConfig({
   root: frontend,
   plugins: [react(), tailwindcss()],

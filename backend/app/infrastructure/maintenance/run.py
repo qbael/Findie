@@ -341,11 +341,12 @@ class Maintenance:
                     current.after_item_id = (
                         UUID(page["nextAfter"]) if page["nextAfter"] else None
                     )
-                    current.next_check_at = (
-                        now() if current.after_item_id else now() + timedelta(hours=1)
-                    )
+                    current.next_check_at = now()
                     if not current.after_item_id:
-                        current.last_checked_at = now()
+                        current.last_checked_at = current.next_check_at
+                        current.next_check_at += timedelta(
+                            seconds=settings.saved_search_interval_seconds
+                        )
                 current.lease_token = None
                 current.lease_until = None
                 await session.commit()
